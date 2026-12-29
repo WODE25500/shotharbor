@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint core
+        run: cargo clippy -p shotharbor-core --all-targets -- -D warnings
+
+      - name: Lint CLI
+        run: cargo clippy -p shotharbor-cli --all-targets -- -D warnings
+
+      - name: Test core
+        run: cargo test -p shotharbor-core
+
+      - name: Build release
+        run: cargo build --release -p shotharbor-cli
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Audit Rust dependencies
+        uses: rustsec/audit-check@v2.0.0
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
