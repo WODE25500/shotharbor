@@ -24,6 +24,8 @@ CLI, and bilingual Tauri desktop search interface.
 - Model selection is explicit, so catalogs never silently mix embedding spaces.
 - Switch the desktop interface between English and Simplified Chinese at runtime.
 - Choose folders, inspect thumbnail results, and open indexed originals from the UI.
+- Track indexing with live asset counts, current filename, segment progress, and a progress bar.
+- Batch-extract video frames in one FFmpeg process per video without console windows.
 
 ## Requirements
 

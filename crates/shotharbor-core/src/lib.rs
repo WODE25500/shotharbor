@@ -10,5 +10,6 @@ pub use embedding::ClipEmbedder;
 pub use embedding::EmbeddingProvider;
 pub use error::{Result, ShotHarborError};
 pub use model::{
-    AssetKind, CatalogStats, DEFAULT_MODEL_ID, IndexEvent, IndexOptions, IndexReport, SearchResult,
+    AssetKind, CatalogStats, DEFAULT_MODEL_ID, IndexAssetOutcome, IndexEvent, IndexOptions,
+    IndexReport, SearchResult,
 };

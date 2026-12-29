@@ -98,6 +98,7 @@ async fn main() -> Result<()> {
                         total,
                         path,
                     } => println!("[{position}/{total}] {}", path.display()),
+                    IndexEvent::AssetProgress { .. } => {}
                     IndexEvent::AssetFinished { path, segments, .. } => {
                         println!("  indexed {segments} segment(s): {}", path.display())
                     }

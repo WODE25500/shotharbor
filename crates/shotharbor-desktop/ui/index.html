@@ -71,6 +71,23 @@
             Images and videos stay on this computer. The model downloads once on
             first use.
           </p>
+
+          <div id="index-progress" class="index-progress hidden">
+            <div class="index-progress-header">
+              <span id="index-progress-stage" data-i18n="preparingIndex">
+                Preparing library…
+              </span>
+              <span id="index-progress-percent">0%</span>
+            </div>
+            <progress
+              id="index-progress-bar"
+              max="100"
+              value="0"
+              aria-label="Indexing progress"
+            ></progress>
+            <p id="index-progress-current" class="index-progress-current"></p>
+            <p id="index-progress-counts" class="index-progress-counts"></p>
+          </div>
         </section>
 
         <section class="sidebar-section model-section" aria-labelledby="model-heading">

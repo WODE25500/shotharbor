@@ -5,8 +5,11 @@ use std::path::{Path, PathBuf};
 use base64::Engine as _;
 use directories::BaseDirs;
 use serde::Serialize;
-use shotharbor_core::{Catalog, ClipEmbedder, DEFAULT_MODEL_ID, IndexOptions, SearchResult};
-use tauri::{Manager, State};
+use shotharbor_core::{
+    Catalog, ClipEmbedder, DEFAULT_MODEL_ID, IndexAssetOutcome, IndexEvent, IndexOptions,
+    SearchResult,
+};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
 
 struct LoadedModel {
@@ -50,6 +53,19 @@ struct UiIndexReport {
     elapsed_ms: u64,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UiIndexProgress {
+    total: usize,
+    completed: usize,
+    current_path: Option<String>,
+    current_segment: usize,
+    current_segment_total: usize,
+    segments_indexed: u64,
+    skipped: u64,
+    failed: u64,
+}
+
 #[tauri::command]
 async fn get_stats(state: State<'_, AppState>) -> Result<UiStats, String> {
     let stats = state.catalog.lock().await.stats().map_err(error_text)?;
@@ -64,6 +80,7 @@ async fn get_stats(state: State<'_, AppState>) -> Result<UiStats, String> {
 async fn index_paths(
     paths: Vec<PathBuf>,
     interval: u64,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<UiIndexReport, String> {
     let model_id = DEFAULT_MODEL_ID.to_owned();
@@ -74,11 +91,88 @@ async fn index_paths(
         .ok_or_else(|| "model was not loaded".to_owned())?
         .embedder;
     let options = IndexOptions::new(model_id, interval);
+    let mut completed = 0_usize;
+    let mut segments_indexed = 0_u64;
+    let mut skipped = 0_u64;
+    let mut failed = 0_u64;
+    let mut total = 0_usize;
     let report = state
         .catalog
         .lock()
         .await
-        .index_paths(&paths, &options, embedder, |_| {})
+        .index_paths(&paths, &options, embedder, |event| match event {
+            IndexEvent::AssetStarted {
+                position: _,
+                total: event_total,
+                path,
+            } => {
+                total = event_total;
+                emit_index_progress(
+                    &app,
+                    UiIndexProgress {
+                        total,
+                        completed,
+                        current_path: Some(path.to_string_lossy().into_owned()),
+                        current_segment: 0,
+                        current_segment_total: 0,
+                        segments_indexed,
+                        skipped,
+                        failed,
+                    },
+                );
+            }
+            IndexEvent::AssetProgress {
+                position: _,
+                total: event_total,
+                path,
+                segments_done,
+                segments_total,
+            } => {
+                total = event_total;
+                emit_index_progress(
+                    &app,
+                    UiIndexProgress {
+                        total,
+                        completed,
+                        current_path: Some(path.to_string_lossy().into_owned()),
+                        current_segment: segments_done,
+                        current_segment_total: segments_total,
+                        segments_indexed,
+                        skipped,
+                        failed,
+                    },
+                );
+            }
+            IndexEvent::AssetFinished {
+                position: _,
+                total: event_total,
+                path: _,
+                kind: _,
+                outcome,
+                segments,
+            } => {
+                total = event_total;
+                completed += 1;
+                match outcome {
+                    IndexAssetOutcome::Indexed => segments_indexed += segments as u64,
+                    IndexAssetOutcome::Skipped => skipped += 1,
+                    IndexAssetOutcome::Failed => failed += 1,
+                }
+                emit_index_progress(
+                    &app,
+                    UiIndexProgress {
+                        total,
+                        completed,
+                        current_path: None,
+                        current_segment: 0,
+                        current_segment_total: 0,
+                        segments_indexed,
+                        skipped,
+                        failed,
+                    },
+                );
+            }
+        })
         .map_err(error_text)?;
     Ok(UiIndexReport {
         assets_discovered: report.assets_discovered,
@@ -87,6 +181,10 @@ async fn index_paths(
         segments_indexed: report.segments_indexed,
         elapsed_ms: report.elapsed_ms,
     })
+}
+
+fn emit_index_progress(app: &AppHandle, progress: UiIndexProgress) {
+    let _ = app.emit("index-progress", progress);
 }
 
 #[tauri::command]

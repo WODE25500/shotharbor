@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -11,6 +13,18 @@ use crate::model::AssetKind;
 
 const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "gif"];
 const VIDEO_EXTENSIONS: &[&str] = &["mp4", "mov", "mkv", "avi", "webm", "m4v", "mts", "m2ts"];
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+fn hidden_command(program: &str) -> Command {
+    let mut command = Command::new(program);
+    #[cfg(windows)]
+    {
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct MediaInfo {
@@ -113,7 +127,7 @@ pub(crate) fn probe_media(path: &Path, kind: AssetKind) -> Result<MediaInfo> {
 }
 
 fn probe_video(path: &Path) -> Result<MediaInfo> {
-    let output = Command::new("ffprobe")
+    let output = hidden_command("ffprobe")
         .args([
             "-v",
             "error",
@@ -160,17 +174,36 @@ fn probe_video(path: &Path) -> Result<MediaInfo> {
     })
 }
 
-pub(crate) fn extract_frame(video: &Path, timestamp_ms: u64, output: &Path) -> Result<()> {
-    if let Some(parent) = output.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| ShotHarborError::io("create frame directory", parent, error))?;
+pub(crate) fn extract_video_frames(
+    video: &Path,
+    interval_seconds: u64,
+    output_directory: &Path,
+) -> Result<Vec<PathBuf>> {
+    fs::create_dir_all(output_directory).map_err(|error| {
+        ShotHarborError::io("create asset frame directory", output_directory, error)
+    })?;
+    for entry in fs::read_dir(output_directory).map_err(|error| {
+        ShotHarborError::io("read asset frame directory", output_directory, error)
+    })? {
+        let entry = entry.map_err(|error| {
+            ShotHarborError::io("inspect cached frame", output_directory, error)
+        })?;
+        if entry.file_name().to_string_lossy().starts_with("frame-") {
+            let path = entry.path();
+            if path.is_file() {
+                fs::remove_file(&path)
+                    .map_err(|error| ShotHarborError::io("remove stale frame", &path, error))?;
+            }
+        }
     }
-    let timestamp = format!("{:.3}", timestamp_ms as f64 / 1000.0);
-    let result = Command::new("ffmpeg")
-        .args(["-v", "error", "-y", "-ss", &timestamp, "-i"])
+
+    let output_pattern = output_directory.join("frame-%05d.jpg");
+    let frame_rate_filter = format!("fps=1/{interval_seconds}");
+    let result = hidden_command("ffmpeg")
+        .args(["-v", "error", "-y", "-i"])
         .arg(video)
-        .args(["-frames:v", "1", "-q:v", "2"])
-        .arg(output)
+        .args(["-vf", &frame_rate_filter, "-an", "-q:v", "2"])
+        .arg(&output_pattern)
         .output()
         .map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
@@ -186,7 +219,32 @@ pub(crate) fn extract_frame(video: &Path, timestamp_ms: u64, output: &Path) -> R
             message: String::from_utf8_lossy(&result.stderr).trim().to_owned(),
         });
     }
-    Ok(())
+
+    let mut frames = Vec::new();
+    for entry in fs::read_dir(output_directory)
+        .map_err(|error| ShotHarborError::io("read extracted frames", output_directory, error))?
+    {
+        let entry = entry.map_err(|error| {
+            ShotHarborError::io("inspect extracted frame", output_directory, error)
+        })?;
+        let path = entry.path();
+        if path
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("frame-"))
+            && path.extension().is_some_and(|extension| extension == "jpg")
+        {
+            frames.push(path);
+        }
+    }
+    frames.sort();
+    if frames.is_empty() {
+        return Err(ShotHarborError::FfmpegFailed {
+            program: "ffmpeg",
+            path: video.to_path_buf(),
+            message: "no frames were extracted".to_owned(),
+        });
+    }
+    Ok(frames)
 }
 
 pub(crate) fn segment_bounds(duration_ms: u64, interval_seconds: u64) -> Vec<(u64, u64)> {

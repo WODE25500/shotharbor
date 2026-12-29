@@ -6,8 +6,12 @@ use rusqlite::{Connection, params};
 
 use crate::embedding::EmbeddingProvider;
 use crate::error::{Result, ShotHarborError};
-use crate::media::{collect_media_files, extract_frame, media_kind, probe_media, segment_bounds};
-use crate::model::{AssetKind, CatalogStats, IndexEvent, IndexOptions, IndexReport, SearchResult};
+use crate::media::{
+    collect_media_files, extract_video_frames, media_kind, probe_media, segment_bounds,
+};
+use crate::model::{
+    AssetKind, CatalogStats, IndexAssetOutcome, IndexEvent, IndexOptions, IndexReport, SearchResult,
+};
 
 const SCHEMA_VERSION: i32 = 1;
 const SCHEMA: &str = r#"
@@ -60,6 +64,21 @@ struct PreparedAsset {
     height: u32,
     model_id: String,
     segments: Vec<PreparedSegment>,
+}
+
+struct AssetInput<'a> {
+    path: &'a Path,
+    kind: AssetKind,
+    size_bytes: u64,
+    modified_at: i64,
+}
+
+struct PreparationContext<'a, F> {
+    options: &'a IndexOptions,
+    embedder: &'a dyn EmbeddingProvider,
+    progress: &'a mut F,
+    position: usize,
+    total: usize,
 }
 
 pub struct Catalog {
@@ -127,9 +146,11 @@ impl Catalog {
         };
 
         for (position, path) in files.iter().enumerate() {
+            let position = position + 1;
+            let total = files.len();
             progress(IndexEvent::AssetStarted {
-                position: position + 1,
-                total: files.len(),
+                position,
+                total,
                 path: path.clone(),
             });
             let kind = media_kind(path)
@@ -145,23 +166,57 @@ impl Catalog {
 
             if self.is_unchanged(path, size_bytes, modified_at, &options.model_id)? {
                 report.assets_skipped += 1;
+                progress(IndexEvent::AssetFinished {
+                    position,
+                    total,
+                    path: path.clone(),
+                    kind,
+                    outcome: IndexAssetOutcome::Skipped,
+                    segments: 0,
+                });
                 continue;
             }
 
-            match self.prepare_asset(path, kind, size_bytes, modified_at, options, embedder) {
+            let mut preparation = PreparationContext {
+                options,
+                embedder,
+                progress: &mut progress,
+                position,
+                total,
+            };
+            match self.prepare_asset(
+                AssetInput {
+                    path,
+                    kind,
+                    size_bytes,
+                    modified_at,
+                },
+                &mut preparation,
+            ) {
                 Ok(asset) => {
                     let segment_count = asset.segments.len();
                     self.store_asset(asset)?;
                     report.assets_indexed += 1;
                     report.segments_indexed += segment_count as u64;
                     progress(IndexEvent::AssetFinished {
+                        position,
+                        total,
                         path: path.clone(),
                         kind,
+                        outcome: IndexAssetOutcome::Indexed,
                         segments: segment_count,
                     });
                 }
                 Err(error) => {
                     report.warnings.push(format!("{}: {error}", path.display()));
+                    progress(IndexEvent::AssetFinished {
+                        position,
+                        total,
+                        path: path.clone(),
+                        kind,
+                        outcome: IndexAssetOutcome::Failed,
+                        segments: 0,
+                    });
                 }
             }
         }
@@ -300,18 +355,18 @@ impl Catalog {
         Ok(count > 0)
     }
 
-    fn prepare_asset(
+    fn prepare_asset<F>(
         &self,
-        path: &Path,
-        kind: AssetKind,
-        size_bytes: u64,
-        modified_at: i64,
-        options: &IndexOptions,
-        embedder: &dyn EmbeddingProvider,
-    ) -> Result<PreparedAsset> {
-        let info = probe_media(path, kind)?;
+        input: AssetInput<'_>,
+        context: &mut PreparationContext<'_, F>,
+    ) -> Result<PreparedAsset>
+    where
+        F: FnMut(IndexEvent),
+    {
+        let path = input.path;
+        let info = probe_media(path, input.kind)?;
         let mut segments = Vec::new();
-        match kind {
+        match input.kind {
             AssetKind::Image => {
                 let image = image::open(path).map_err(|error| {
                     ShotHarborError::Model(format!(
@@ -324,19 +379,27 @@ impl Catalog {
                     start_ms: 0,
                     end_ms: 0,
                     frame_path: path.to_path_buf(),
-                    embedding: embedder.embed_image(&image)?,
+                    embedding: context.embedder.embed_image(&image)?,
+                });
+                (context.progress)(IndexEvent::AssetProgress {
+                    position: context.position,
+                    total: context.total,
+                    path: path.to_path_buf(),
+                    segments_done: 1,
+                    segments_total: 1,
                 });
             }
             AssetKind::Video => {
-                let bounds = segment_bounds(info.duration_ms, options.interval_seconds);
+                let mut bounds = segment_bounds(info.duration_ms, context.options.interval_seconds);
                 let frame_directory = self.frame_directory(path);
-                fs::create_dir_all(&frame_directory).map_err(|error| {
-                    ShotHarborError::io("create asset frame directory", &frame_directory, error)
-                })?;
-                for (ordinal, (start_ms, end_ms)) in bounds.into_iter().enumerate() {
-                    let timestamp_ms = start_ms + (end_ms - start_ms) / 2;
-                    let frame_path = frame_directory.join(format!("frame-{ordinal:05}.jpg"));
-                    extract_frame(path, timestamp_ms, &frame_path)?;
+                let mut frames =
+                    extract_video_frames(path, context.options.interval_seconds, &frame_directory)?;
+                frames.truncate(bounds.len());
+                bounds.truncate(frames.len());
+                let segments_total = frames.len();
+                for (ordinal, (frame_path, (start_ms, end_ms))) in
+                    frames.into_iter().zip(bounds).enumerate()
+                {
                     let image = image::open(&frame_path).map_err(|error| {
                         ShotHarborError::Model(format!(
                             "cannot decode extracted frame {}: {error}",
@@ -348,20 +411,27 @@ impl Catalog {
                         start_ms,
                         end_ms,
                         frame_path,
-                        embedding: embedder.embed_image(&image)?,
+                        embedding: context.embedder.embed_image(&image)?,
+                    });
+                    (context.progress)(IndexEvent::AssetProgress {
+                        position: context.position,
+                        total: context.total,
+                        path: path.to_path_buf(),
+                        segments_done: ordinal + 1,
+                        segments_total,
                     });
                 }
             }
         }
         Ok(PreparedAsset {
             path: path.to_path_buf(),
-            kind,
-            size_bytes,
-            modified_at,
+            kind: input.kind,
+            size_bytes: input.size_bytes,
+            modified_at: input.modified_at,
             duration_ms: info.duration_ms,
             width: info.width,
             height: info.height,
-            model_id: options.model_id.clone(),
+            model_id: context.options.model_id.clone(),
             segments,
         })
     }

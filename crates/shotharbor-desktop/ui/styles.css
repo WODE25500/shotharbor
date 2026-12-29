@@ -267,6 +267,65 @@ input:focus-visible {
   line-height: 1.5;
 }
 
+.index-progress {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid rgba(106, 228, 211, 0.18);
+  border-radius: 11px;
+  background: rgba(5, 15, 20, 0.62);
+}
+
+.index-progress.hidden {
+  display: none;
+}
+
+.index-progress-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  color: #cce0e6;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.index-progress progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  appearance: none;
+}
+
+.index-progress progress::-webkit-progress-bar {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.index-progress progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent));
+  transition: width 180ms ease;
+}
+
+.index-progress-current,
+.index-progress-counts {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.index-progress-current:empty,
+.index-progress-counts:empty {
+  display: none;
+}
+
 .model-name {
   margin: 10px 0 0;
   overflow-wrap: anywhere;

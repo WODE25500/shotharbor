@@ -1,5 +1,6 @@
 const invoke = window.__TAURI__.core.invoke;
 const chooseFolders = window.__TAURI__.dialog.open;
+const listenProgress = window.__TAURI__.event.listen;
 
 const messages = {
   en: {
@@ -34,6 +35,14 @@ const messages = {
     emptyText:
       "Add a media folder, then describe colors, objects, motion, mood, or the story of a moment.",
     chooseFolders: "Choose media folders",
+    preparingIndex: "Preparing library…",
+    processingIndex: "Processing media",
+    indexCompleteStage: "Index complete",
+    indexFailedStage: "Index stopped",
+    progressCurrent: "Current: {file}",
+    progressCounts:
+      "{completed} / {total} completed · {skipped} skipped · {failed} failed",
+    progressAria: "Indexing progress",
     indexing:
       "Indexing local media. The model may download on first use…",
     searching: "Searching your local shots…",
@@ -83,6 +92,13 @@ const messages = {
     emptyText:
       "添加素材文件夹，然后描述颜色、物体、动作、氛围或一个瞬间的故事。",
     chooseFolders: "选择素材文件夹",
+    preparingIndex: "正在准备素材库…",
+    processingIndex: "正在处理素材",
+    indexCompleteStage: "索引完成",
+    indexFailedStage: "索引已停止",
+    progressCurrent: "正在处理：{file}",
+    progressCounts: "已完成 {completed} / {total} · 跳过 {skipped} · 失败 {failed}",
+    progressAria: "索引进度",
     indexing: "正在索引本地素材，首次运行可能需要下载模型…",
     searching: "正在本地镜头中搜索…",
     emptyQuery: "请描述你想找到的镜头。",
@@ -115,6 +131,12 @@ const assetCount = document.querySelector("#asset-count");
 const segmentCount = document.querySelector("#segment-count");
 const modelName = document.querySelector("#model-name");
 const languageToggle = document.querySelector("#language-toggle");
+const indexProgressPanel = document.querySelector("#index-progress");
+const indexProgressStage = document.querySelector("#index-progress-stage");
+const indexProgressPercent = document.querySelector("#index-progress-percent");
+const indexProgressBar = document.querySelector("#index-progress-bar");
+const indexProgressCurrent = document.querySelector("#index-progress-current");
+const indexProgressCounts = document.querySelector("#index-progress-counts");
 
 let language = localStorage.getItem("shotharbor.language") === "zh" ? "zh" : "en";
 let searchSequence = 0;
@@ -122,6 +144,7 @@ let currentStats = { assets: 0, segments: 0, models: [] };
 let lastResults = null;
 let lastQuery = "";
 let statusState = { type: "key", key: "statusReady", params: {}, tone: "" };
+let lastProgress = null;
 
 init();
 
@@ -179,6 +202,7 @@ function applyLanguage() {
 
   renderStats();
   renderStatus();
+  renderProgress();
   if (lastResults !== null) {
     renderResults(lastResults, lastQuery);
   } else {
@@ -205,6 +229,7 @@ function renderStats() {
 }
 
 async function addFolders() {
+  let unlisten = null;
   try {
     const selection = await chooseFolders({
       directory: true,
@@ -223,7 +248,14 @@ async function addFolders() {
     const interval = clampInterval(Number(intervalInput.value));
     intervalInput.value = String(interval);
     indexButton.disabled = true;
+    lastProgress = null;
+    indexProgressPanel.classList.remove("hidden");
+    renderProgress();
     showStatus("indexing", {}, "loading");
+    unlisten = await listenProgress("index-progress", (event) => {
+      lastProgress = event.payload;
+      renderProgress();
+    });
     const report = await invoke("index_paths", { paths, interval });
     await refreshStats();
     showStatus(
@@ -237,8 +269,15 @@ async function addFolders() {
       "success",
     );
   } catch (error) {
+    if (lastProgress) {
+      lastProgress.failedStage = true;
+      renderProgress();
+    }
     showError(error);
   } finally {
+    if (unlisten) {
+      unlisten();
+    }
     indexButton.disabled = false;
   }
 }
@@ -376,6 +415,56 @@ function clampInterval(value) {
     return 4;
   }
   return Math.max(1, Math.min(60, Math.round(value)));
+}
+
+function renderProgress() {
+  if (!lastProgress) {
+    indexProgressStage.textContent = t("preparingIndex");
+    indexProgressPercent.textContent = "0%";
+    indexProgressBar.value = 0;
+    indexProgressCurrent.textContent = "";
+    indexProgressCounts.textContent = "";
+    indexProgressBar.setAttribute("aria-label", t("progressAria"));
+    return;
+  }
+
+  const total = Number(lastProgress.total || 0);
+  const completed = Number(lastProgress.completed || 0);
+  const currentFraction =
+    lastProgress.currentSegmentTotal > 0
+      ? Number(lastProgress.currentSegment) /
+        Number(lastProgress.currentSegmentTotal)
+      : 0;
+  const fraction = total > 0 ? (completed + currentFraction) / total : 0;
+  const percent = Math.max(0, Math.min(100, Math.round(fraction * 100)));
+  const isComplete = total > 0 && completed >= total;
+
+  indexProgressStage.textContent = lastProgress.failedStage
+    ? t("indexFailedStage")
+    : isComplete
+      ? t("indexCompleteStage")
+      : lastProgress.currentPath
+        ? t("processingIndex")
+        : t("preparingIndex");
+  indexProgressPercent.textContent = `${percent}%`;
+  indexProgressBar.value = percent;
+  indexProgressBar.setAttribute("aria-label", t("progressAria"));
+  indexProgressCurrent.textContent = lastProgress.currentPath
+    ? t("progressCurrent", { file: baseName(lastProgress.currentPath) })
+    : "";
+  indexProgressCounts.textContent = total
+    ? t("progressCounts", {
+        completed,
+        total,
+        skipped: lastProgress.skipped || 0,
+        failed: lastProgress.failed || 0,
+      })
+    : "";
+}
+
+function baseName(path) {
+  const normalized = String(path).replaceAll("\\", "/");
+  return normalized.slice(normalized.lastIndexOf("/") + 1);
 }
 
 function showStatus(key, params = {}, tone = "") {

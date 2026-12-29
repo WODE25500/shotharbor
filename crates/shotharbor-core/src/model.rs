@@ -43,11 +43,28 @@ pub enum IndexEvent {
         total: usize,
         path: PathBuf,
     },
+    AssetProgress {
+        position: usize,
+        total: usize,
+        path: PathBuf,
+        segments_done: usize,
+        segments_total: usize,
+    },
     AssetFinished {
+        position: usize,
+        total: usize,
         path: PathBuf,
         kind: AssetKind,
+        outcome: IndexAssetOutcome,
         segments: usize,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IndexAssetOutcome {
+    Indexed,
+    Skipped,
+    Failed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
