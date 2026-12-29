@@ -2,6 +2,8 @@
 
 [English](README.md) | 简体中文
 
+[![CI](https://github.com/WODE25500/shotharbor/actions/workflows/ci.yml/badge.svg)](https://github.com/WODE25500/shotharbor/actions/workflows/ci.yml)
+
 **找到镜头，而不只是找到文件。**
 
 ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频切成可搜索的时间段，使用 CLIP 为关键帧生成向量，并通过 Tauri 桌面界面和 CLI 返回素材路径与准确时间范围。
@@ -31,6 +33,10 @@ ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频
 
 默认模型为 `RuteNL/MobileCLIP2-S3-OpenCLIP-ONNX`。
 离线或镜像环境可以使用 `--model-dir` 指向已转换的本地模型目录。
+
+## 下载
+
+Windows 桌面版和 CLI 安装包可从 [GitHub Releases](https://github.com/WODE25500/shotharbor/releases) 获取。请将 `DirectML.dll` 与 `shotharbor-desktop.exe` 放在一起，模型会在首次使用时下载。
 
 ## 构建与使用
 

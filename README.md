@@ -2,6 +2,8 @@
 
 English | [简体中文](README.zh-CN.md)
 
+[![CI](https://github.com/WODE25500/shotharbor/actions/workflows/ci.yml/badge.svg)](https://github.com/WODE25500/shotharbor/actions/workflows/ci.yml)
+
 **Find the shot. Not just the file.**
 
 ShotHarbor is a local-first semantic search engine for image and video media
@@ -38,6 +40,13 @@ The default model is `RuteNL/MobileCLIP2-S3-OpenCLIP-ONNX`. Model weights are
 downloaded and cached by the inference library, not stored in this repository.
 For offline or mirrored environments, pass `--model-dir` with a directory
 containing the converted ONNX model files.
+
+## Download
+
+Windows desktop and CLI packages are available from
+[GitHub Releases](https://github.com/WODE25500/shotharbor/releases). Keep
+`DirectML.dll` beside `shotharbor-desktop.exe`. Model weights are downloaded on
+first use.
 
 ## Build
 
