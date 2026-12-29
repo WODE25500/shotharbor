@@ -27,11 +27,17 @@ jobs:
       - name: Lint CLI
         run: cargo clippy -p shotharbor-cli --all-targets -- -D warnings
 
+      - name: Lint desktop
+        run: cargo clippy -p shotharbor-desktop --all-targets -- -D warnings
+
       - name: Test core
         run: cargo test -p shotharbor-core
 
-      - name: Build release
+      - name: Build CLI release
         run: cargo build --release -p shotharbor-cli
+
+      - name: Build desktop release
+        run: cargo build --release -p shotharbor-desktop
 
   audit:
     runs-on: ubuntu-latest
@@ -42,4 +48,5 @@ jobs:
         uses: rustsec/audit-check@v2.0.0
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          ignore: RUSTSEC-2024-0436
 

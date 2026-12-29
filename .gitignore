@@ -1,4 +1,5 @@
 /target/
+/crates/shotharbor-desktop/gen/
 *.db
 *.db-shm
 *.db-wal

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ShotHarbor</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span>
+            <span></span>
+          </div>
+          <div>
+            <p class="eyebrow" data-i18n="brandEyebrow">LOCAL MEDIA INTELLIGENCE</p>
+            <h1>ShotHarbor</h1>
+          </div>
+        </div>
+
+        <button
+          id="language-toggle"
+          class="language-toggle"
+          type="button"
+          aria-label="Switch language"
+        >
+          中文
+        </button>
+
+        <p class="tagline" data-i18n="tagline">Find the shot. Not just the file.</p>
+
+        <section class="sidebar-section" aria-labelledby="library-heading">
+          <div class="section-title-row">
+            <h2 id="library-heading" data-i18n="library">Library</h2>
+            <span class="local-pill" data-i18n="local">Local</span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span id="asset-count" class="stat-value">—</span>
+              <span class="stat-label" data-i18n="assets">Assets</span>
+            </div>
+            <div class="stat-card">
+              <span id="segment-count" class="stat-value">—</span>
+              <span class="stat-label" data-i18n="shots">Shots</span>
+            </div>
+          </div>
+
+          <label class="field-label" for="interval-input" data-i18n="videoWindow">
+            Video window
+          </label>
+          <div class="interval-row">
+            <input
+              id="interval-input"
+              type="number"
+              min="1"
+              max="60"
+              value="4"
+              inputmode="numeric"
+            />
+            <span data-i18n="seconds">seconds</span>
+          </div>
+
+          <button id="index-button" class="primary-button" type="button">
+            <span aria-hidden="true">＋</span>
+            <span data-i18n="addFolders">Add folders</span>
+          </button>
+          <p class="field-hint" data-i18n="indexHint">
+            Images and videos stay on this computer. The model downloads once on
+            first use.
+          </p>
+        </section>
+
+        <section class="sidebar-section model-section" aria-labelledby="model-heading">
+          <h2 id="model-heading" data-i18n="embeddingModel">Embedding model</h2>
+          <p id="model-name" class="model-name" data-i18n="noModel">
+            No indexed model yet
+          </p>
+        </section>
+      </aside>
+
+      <main class="workspace">
+        <header class="workspace-header">
+          <div>
+            <p class="eyebrow" data-i18n="searchEyebrow">SEMANTIC SHOT SEARCH</p>
+            <h2 data-i18n="searchTitle">Describe the moment.</h2>
+          </div>
+          <span class="privacy-badge">
+            <span class="privacy-dot"></span>
+            <span data-i18n="noUpload">No upload</span>
+          </span>
+        </header>
+
+        <form id="search-form" class="search-bar" role="search">
+          <label class="sr-only" for="search-input" data-i18n="searchLabel">
+            Search your media
+          </label>
+          <span class="search-icon" aria-hidden="true"></span>
+          <input
+            id="search-input"
+            name="query"
+            type="search"
+            autocomplete="off"
+            placeholder="Blue stage lights, slow motion crowd, neon tunnel…"
+            data-i18n-placeholder="searchPlaceholder"
+          />
+          <button id="search-button" type="submit" data-i18n="findShots">
+            Find shots
+          </button>
+        </form>
+
+        <div class="prompt-row" aria-label="Example searches">
+          <button
+            class="prompt-chip"
+            type="button"
+            data-query="blue stage lights"
+            data-i18n="promptBlue"
+          >
+            Blue stage lights
+          </button>
+          <button
+            class="prompt-chip"
+            type="button"
+            data-query="slow motion crowd"
+            data-i18n="promptCrowd"
+          >
+            Slow motion crowd
+          </button>
+          <button
+            class="prompt-chip"
+            type="button"
+            data-query="neon tunnel"
+            data-i18n="promptNeon"
+          >
+            Neon tunnel
+          </button>
+          <button
+            class="prompt-chip"
+            type="button"
+            data-query="wide shot of a city at night"
+            data-i18n="promptCity"
+          >
+            City at night
+          </button>
+        </div>
+
+        <div id="status-region" class="status-region" aria-live="polite">
+          <span class="status-spinner" aria-hidden="true"></span>
+          <span id="status-text" data-i18n="statusReady">
+            Ready to search your local library.
+          </span>
+        </div>
+
+        <section id="results-section" class="results-section" aria-labelledby="results-heading">
+          <div class="results-heading-row">
+            <div>
+              <p class="eyebrow" data-i18n="matchesEyebrow">MATCHING SHOTS</p>
+              <h3 id="results-heading" data-i18n="visualLibrary">
+                Your visual library
+              </h3>
+            </div>
+            <span id="result-count" class="result-count"></span>
+          </div>
+
+          <div id="empty-state" class="empty-state">
+            <div class="empty-orbit" aria-hidden="true">
+              <span></span>
+            </div>
+            <h3 data-i18n="emptyTitle">Search beyond filenames</h3>
+            <p data-i18n="emptyText">
+              Add a media folder, then describe colors, objects, motion, mood,
+              or the story of a moment.
+            </p>
+          </div>
+
+          <div id="results-grid" class="results-grid" aria-live="polite"></div>
+        </section>
+      </main>
+    </div>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

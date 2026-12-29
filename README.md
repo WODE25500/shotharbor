@@ -6,11 +6,12 @@ English | [简体中文](README.zh-CN.md)
 
 ShotHarbor is a local-first semantic search engine for image and video media
 libraries. It splits videos into searchable time segments, embeds representative
-keyframes with CLIP, and returns matching files with exact time ranges.
+keyframes with CLIP, and returns matching files with exact time ranges through
+both a Tauri desktop interface and a CLI.
 
 This project targets VJs, video editors, event production teams, and creators
-with large local media collections. The first milestone provides a Rust core
-and CLI; a desktop UI and Resolume/NLE handoff are intentionally deferred.
+with large local media collections. The current preview includes a Rust core,
+CLI, and bilingual Tauri desktop search interface.
 
 ## Features
 
@@ -21,6 +22,8 @@ and CLI; a desktop UI and Resolume/NLE handoff are intentionally deferred.
 - Rank media segments with cosine similarity.
 - Return direct file paths and start/end timestamps, not only a matching image.
 - Model selection is explicit, so catalogs never silently mix embedding spaces.
+- Switch the desktop interface between English and Simplified Chinese at runtime.
+- Choose folders, inspect thumbnail results, and open indexed originals from the UI.
 
 ## Requirements
 
@@ -38,9 +41,20 @@ containing the converted ONNX model files.
 
 ```powershell
 cargo build --release -p shotharbor-cli
+cargo build --release -p shotharbor-desktop
 ```
 
 ## Use
+
+Launch the desktop interface:
+
+```powershell
+.\target\release\shotharbor-desktop.exe
+```
+
+Use **Add folders** to build the local index, then describe the shot you want.
+The language button in the sidebar switches immediately between English and
+Chinese.
 
 Index one or more files or directories:
 
@@ -76,6 +90,8 @@ The Windows build links ONNX Runtime into the executable and ships
 - The default MobileCLIP model is strongest for English semantic queries.
 - GIFs and animated images are indexed as still images in this milestone.
 - The CLI has no batch model-download progress UI yet.
+- The desktop UI currently opens the original file at the beginning instead of
+  seeking directly to the matched timestamp.
 - RustSec reports the transitive `paste` macro as unmaintained; it currently has
   no known vulnerability and comes through the tokenizer and image dependency
   trees.

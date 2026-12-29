@@ -270,6 +270,15 @@ impl Catalog {
         })
     }
 
+    pub fn contains_asset(&self, path: &Path) -> Result<bool> {
+        let exists: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM assets WHERE path = ?1)",
+            params![path.to_string_lossy().as_ref()],
+            |row| row.get(0),
+        )?;
+        Ok(exists)
+    }
+
     fn is_unchanged(
         &self,
         path: &Path,

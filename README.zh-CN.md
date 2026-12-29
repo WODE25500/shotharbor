@@ -4,9 +4,9 @@
 
 **找到镜头，而不只是找到文件。**
 
-ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频切成可搜索的时间段，使用 CLIP 为关键帧生成向量，并返回素材路径与准确的时间范围。
+ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频切成可搜索的时间段，使用 CLIP 为关键帧生成向量，并通过 Tauri 桌面界面和 CLI 返回素材路径与准确时间范围。
 
-目标是 VJ、视频剪辑师、活动制作团队和素材量较大的创作者。第一里程碑提供 Rust 核心和 CLI，桌面 UI、Resolume 与剪辑软件交接将在后续实现。
+目标是 VJ、视频剪辑师、活动制作团队和素材量较大的创作者。当前预览版包含 Rust 核心、CLI 和支持中英文切换的 Tauri 桌面搜索界面。
 
 ## 功能
 
@@ -17,6 +17,8 @@ ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频
 - 使用余弦相似度排序。
 - 返回直接路径与起止时间，而不只是匹配图片。
 - 明确记录模型，避免不同向量空间混用。
+- 桌面界面可实时切换英文和简体中文。
+- 在界面中选择文件夹、查看缩略图结果并打开原文件。
 
 ## 要求
 
@@ -32,6 +34,8 @@ ShotHarbor 是本地图片与视频素材库的语义搜索引擎。它把视频
 
 ```powershell
 cargo build --release -p shotharbor-cli
+cargo build --release -p shotharbor-desktop
+.\target\release\shotharbor-desktop.exe
 .\target\release\shotharbor.exe index "E:\Media" --interval 4
 .\target\release\shotharbor.exe search "blue stage lights, slow motion"
 .\target\release\shotharbor.exe stats
@@ -44,7 +48,7 @@ Windows 构建会把 ONNX Runtime 静态链接进程序，并在同目录附带 
 - 视频暂按固定时间窗切分，尚未做场景边界检测。
 - 当前使用本地精确余弦排序，尚未加入向量索引。
 - 默认模型更适合英文查询。
-- 目前只有 CLI，没有桌面 UI。
+- 桌面界面目前会从头打开原文件，尚未直接跳转到匹配时间点。
 - RustSec 将传递依赖 `paste` 标记为停止维护；目前没有已知漏洞，来自分词器和图像依赖树。
 
 ## 隐私

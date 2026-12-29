@@ -46,7 +46,9 @@ NLE handoff.
 
 ### Milestone 2: Search experience
 
-- Tauri desktop interface with video preview and segment thumbnails.
+- Tauri desktop interface with runtime English/Simplified Chinese switching.
+- Native folder selection, thumbnail result cards, and opening indexed originals.
+- In-app video preview and timestamp seeking.
 - Resolume loop handoff and OpenTimelineIO export.
 - Saved searches, tags, and per-library exclusions.
 
