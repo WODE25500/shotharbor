@@ -1,13 +1,1 @@
-version: 2
-updates:
-  - package-ecosystem: cargo
-    directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+dmVyc2lvbjogMgp1cGRhdGVzOgogIC0gcGFja2FnZS1lY29zeXN0ZW06IGNhcmdvCiAgICBkaXJlY3Rvcnk6IC8KICAgIHNjaGVkdWxlOgogICAgICBpbnRlcnZhbDogd2Vla2x5CiAgICBvcGVuLXB1bGwtcmVxdWVzdHMtbGltaXQ6IDUKCiAgLSBwYWNrYWdlLWVjb3N5c3RlbTogZ2l0aHViLWFjdGlvbnMKICAgIGRpcmVjdG9yeTogLwogICAgc2NoZWR1bGU6CiAgICAgIGludGVydmFsOiB3ZWVrbHkKICAgIG9wZW4tcHVsbC1yZXF1ZXN0cy1saW1pdDogNQoKICAtIHBhY2thZ2UtZWNvc3lzdGVtOiBydXN0LXRvb2xjaGFpbgogICAgZGlyZWN0b3J5OiAvCiAgICBzY2hlZHVsZToKICAgICAgaW50ZXJ2YWw6IHdlZWtseQo=
